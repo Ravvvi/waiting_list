@@ -21,38 +21,36 @@ let orders = [
 ];
 
 io.on('connection', (socket) => {
-  console.log('TV Dashboard terkoneksi...');
+  console.log('Client terkoneksi (TV/Kasir)...');
   socket.emit('updateQueue', orders);
-});
 
-app.post('/api/update-status', (req, res) => {
-  const { id, newStatus } = req.body;
-  
-  orders = orders.map(order => 
-    order.id === id ? { ...order, status: newStatus } : order
-  );
-
-  io.emit('updateQueue', orders);
-  
-  res.json({ success: true, message: 'Status berhasil diupdate!' });
-});
-
-const PORT = 5000;
-server.listen(PORT, () => {
-  console.log(`Backend server jalan di http://localhost:${PORT}`);
+  socket.on('disconnect', () => {
+    console.log('Client terputus.');
+  });
 });
 
 app.post('/api/add-order', (req, res) => {
   const { name } = req.body;
-  const newOrder = { id: Date.now().toString(), name, status: 'gudang' };
+  if (!name) return res.status(400).json({ error: 'Nama harus diisi' });
+
+  const newOrder = { 
+    id: Date.now().toString(), 
+    name, 
+    status: 'gudang' 
+  };
+  
   orders.push(newOrder);
   io.emit('updateQueue', orders);
-  res.json({ success: true });
+  res.json({ success: true, data: newOrder });
 });
 
 app.post('/api/update-status', (req, res) => {
   const { id, newStatus } = req.body;
   
+  if (!id || !newStatus) {
+    return res.status(400).json({ error: 'ID dan Status baru wajib ada' });
+  }
+
   if (newStatus === 'selesai') {
     orders = orders.filter(o => o.id !== id);
   } else {
@@ -60,5 +58,5 @@ app.post('/api/update-status', (req, res) => {
   }
 
   io.emit('updateQueue', orders);
-  res.json({ success: true });
+  res.json({ success: true, message: `Status order ${id} berhasil diperbarui` });
 });
